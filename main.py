@@ -83,9 +83,24 @@ async def menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     elif text == "👑 Admin Panel" and user_id == ADMIN_ID:
         await update.message.reply_text("Admin aktif 🔥\nKetik: /addsaldo ID JUMLAH")
+async def addsaldo(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if update.message.from_user.id != ADMIN_ID:
+        return
 
+    try:
+        user_id = int(context.args[0])
+        jumlah = int(context.args[1])
+
+        cursor.execute("UPDATE users SET saldo = saldo + ? WHERE user_id=?", (jumlah, user_id))
+        conn.commit()
+
+        await update.message.reply_text(f"Berhasil tambah saldo Rp {jumlah} ke {user_id}")
+
+    except:
+        await update.message.reply_text("Format salah.\nContoh: /addsaldo ID JUMLAH")
 # RUN
 app = ApplicationBuilder().token(TOKEN).build()
 app.add_handler(CommandHandler("start", start))
+app.add_handler(CommandHandler("addsaldo", addsaldo))
 app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, menu))
 app.run_polling()
