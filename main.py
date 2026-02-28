@@ -4,7 +4,9 @@ from telegram.ext import ApplicationBuilder, CommandHandler, MessageHandler, fil
 import os
 
 TOKEN = os.environ.get("TOKEN")
+ADMIN_ID = 6932275113
 
+# DATABASE
 conn = sqlite3.connect("panel.db", check_same_thread=False)
 cursor = conn.cursor()
 
@@ -19,8 +21,10 @@ CREATE TABLE IF NOT EXISTS users (
 """)
 conn.commit()
 
+# START
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.message.from_user
+
     cursor.execute("INSERT OR IGNORE INTO users (user_id, username) VALUES (?, ?)",
                    (user.id, user.username))
     conn.commit()
@@ -32,10 +36,18 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
                    (user.id,))
     data = cursor.fetchone()
 
-    keyboard = [
-        ["📦 Beli", "💰 Saldo"],
-        ["📊 Profil"]
-    ]
+    if user.id == ADMIN_ID:
+        keyboard = [
+            ["📦 Beli", "💰 Saldo"],
+            ["📊 Profil"],
+            ["👑 Admin Panel"]
+        ]
+    else:
+        keyboard = [
+            ["📦 Beli", "💰 Saldo"],
+            ["📊 Profil"]
+        ]
+
     reply_markup = ReplyKeyboardMarkup(keyboard, resize_keyboard=True)
 
     text = f"""
@@ -52,6 +64,28 @@ Total Transaksi : Rp {data[2]}
 
     await update.message.reply_text(text, reply_markup=reply_markup)
 
+# MENU
+async def menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    text = update.message.text
+    user_id = update.message.from_user.id
+
+    if text == "💰 Saldo":
+        cursor.execute("SELECT saldo FROM users WHERE user_id=?", (user_id,))
+        saldo = cursor.fetchone()[0]
+        await update.message.reply_text(f"Saldo kamu: Rp {saldo}")
+
+    elif text == "📊 Profil":
+        cursor.execute("SELECT saldo, total_beli, total_transaksi FROM users WHERE user_id=?", (user_id,))
+        data = cursor.fetchone()
+        await update.message.reply_text(
+            f"Saldo: Rp {data[0]}\nTotal Beli: {data[1]}\nTotal Transaksi: Rp {data[2]}"
+        )
+
+    elif text == "👑 Admin Panel" and user_id == ADMIN_ID:
+        await update.message.reply_text("Admin aktif 🔥\nKetik: /addsaldo ID JUMLAH")
+
+# RUN
 app = ApplicationBuilder().token(TOKEN).build()
 app.add_handler(CommandHandler("start", start))
+app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, menu))
 app.run_polling()
