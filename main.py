@@ -1,56 +1,58 @@
 import sqlite3
 from telegram import Update, ReplyKeyboardMarkup
-from telegram.ext import ApplicationBuilder, CommandHandler, MessageHandler, filters, ContextTypes
-import os
+from telegram.ext import ApplicationBuilder, CommandHandler, MessageHandler, ContextTypes, filters
 
-TOKEN = os.environ.get("TOKEN")
-ADMIN_ID = 6932275113
+TOKEN = "8783322451:AAHKkmKEXaDK7zD9rfNaaxSik8qy8yFRLok"
+ADMIN_ID = 6932275113  #
 
-# DATABASE
-conn = sqlite3.connect("panel.db", check_same_thread=False)
+================= DATABASE =================
+
+conn = sqlite3.connect("bot.db", check_same_thread=False)
 cursor = conn.cursor()
 
 cursor.execute("""
 CREATE TABLE IF NOT EXISTS users (
-    user_id INTEGER PRIMARY KEY,
-    username TEXT,
-    saldo INTEGER DEFAULT 0,
-    total_beli INTEGER DEFAULT 0,
-    total_transaksi INTEGER DEFAULT 0
+user_id INTEGER PRIMARY KEY,
+username TEXT,
+saldo INTEGER DEFAULT 0,
+total_beli INTEGER DEFAULT 0,
+total_transaksi INTEGER DEFAULT 0
 )
 """)
 conn.commit()
 
-# START
+================= START =================
+
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    user = update.message.from_user
+user = update.message.from_user
 
-    cursor.execute("INSERT OR IGNORE INTO users (user_id, username) VALUES (?, ?)",
-                   (user.id, user.username))
-    conn.commit()
+cursor.execute("INSERT OR IGNORE INTO users (user_id, username) VALUES (?, ?)",  
+               (user.id, user.username))  
+conn.commit()  
 
-    cursor.execute("SELECT COUNT(*) FROM users")
-    total_user = cursor.fetchone()[0]
+cursor.execute("SELECT COUNT(*) FROM users")  
+total_user = cursor.fetchone()[0]  
 
-    cursor.execute("SELECT saldo, total_beli, total_transaksi FROM users WHERE user_id=?",
-                   (user.id,))
-    data = cursor.fetchone()
+cursor.execute("SELECT saldo, total_beli, total_transaksi FROM users WHERE user_id=?",  
+               (user.id,))  
+data = cursor.fetchone()  
 
-    if user.id == ADMIN_ID:
-        keyboard = [
-            ["📦 Beli", "💰 Saldo"],
-            ["📊 Profil"],
-            ["👑 Admin Panel"]
-        ]
-    else:
-        keyboard = [
-            ["📦 Beli", "💰 Saldo"],
-            ["📊 Profil"]
-        ]
+if user.id == ADMIN_ID:  
+    keyboard = [  
+        ["📦 Beli", "💰 Saldo"],  
+        ["📊 Profil"],  
+        ["👑 Admin Panel"]  
+    ]  
+else:  
+    keyboard = [  
+        ["📦 Beli", "💰 Saldo"],  
+        ["📊 Profil"]  
+    ]  
 
-    reply_markup = ReplyKeyboardMarkup(keyboard, resize_keyboard=True)
+reply_markup = ReplyKeyboardMarkup(keyboard, resize_keyboard=True)  
 
-    text = f"""
+text = f"""
+
 Halo {user.first_name} 👋
 
 Total User Bot : {total_user}
@@ -62,45 +64,69 @@ Total Beli : {data[1]}
 Total Transaksi : Rp {data[2]}
 """
 
-    await update.message.reply_text(text, reply_markup=reply_markup)
+await update.message.reply_text(text, reply_markup=reply_markup)
 
-# MENU
+================= MENU BUTTON =================
+
 async def menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    text = update.message.text
-    user_id = update.message.from_user.id
+user = update.message.from_user
+text = update.message.text
 
-    if text == "💰 Saldo":
-        cursor.execute("SELECT saldo FROM users WHERE user_id=?", (user_id,))
-        saldo = cursor.fetchone()[0]
-        await update.message.reply_text(f"Saldo kamu: Rp {saldo}")
+cursor.execute("SELECT saldo, total_beli, total_transaksi FROM users WHERE user_id=?",  
+               (user.id,))  
+data = cursor.fetchone()  
 
-    elif text == "📊 Profil":
-        cursor.execute("SELECT saldo, total_beli, total_transaksi FROM users WHERE user_id=?", (user_id,))
-        data = cursor.fetchone()
-        await update.message.reply_text(
-            f"Saldo: Rp {data[0]}\nTotal Beli: {data[1]}\nTotal Transaksi: Rp {data[2]}"
-        )
+if text == "💰 Saldo":  
+    await update.message.reply_text(f"💰 Saldo kamu sekarang: Rp {data[0]}")  
 
-    elif text == "👑 Admin Panel" and user_id == ADMIN_ID:
-        await update.message.reply_text("Admin aktif 🔥\nKetik: /addsaldo ID JUMLAH")
+elif text == "📊 Profil":  
+    await update.message.reply_text(f"""
+
+📊 PROFIL
+
+ID : {user.id}
+Username : @{user.username}
+Saldo : Rp {data[0]}
+Total Beli : {data[1]}
+Total Transaksi : Rp {data[2]}
+""")
+
+elif text == "📦 Beli":  
+    await update.message.reply_text("📦 Menu pembelian coming soon...")  
+
+elif text == "👑 Admin Panel" and user.id == ADMIN_ID:  
+    await update.message.reply_text("👑 Admin Panel Aktif")  
+
+else:  
+    await update.message.reply_text("Menu tidak dikenali.")
+
+================= ADD SALDO (ADMIN ONLY) =================
+
 async def addsaldo(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if update.message.from_user.id != ADMIN_ID:
-        return
+user = update.message.from_user
 
-    try:
-        user_id = int(context.args[0])
-        jumlah = int(context.args[1])
+if user.id != ADMIN_ID:  
+    await update.message.reply_text("Kamu bukan admin.")  
+    return  
 
-        cursor.execute("UPDATE users SET saldo = saldo + ? WHERE user_id=?", (jumlah, user_id))
-        conn.commit()
+try:  
+    target_id = int(context.args[0])  
+    amount = int(context.args[1])  
 
-        await update.message.reply_text(f"Berhasil tambah saldo Rp {jumlah} ke {user_id}")
+    cursor.execute("UPDATE users SET saldo = saldo + ? WHERE user_id=?",  
+                   (amount, target_id))  
+    conn.commit()  
 
-    except:
-        await update.message.reply_text("Format salah.\nContoh: /addsaldo ID JUMLAH")
-# RUN
+    await update.message.reply_text("Saldo berhasil ditambahkan.")  
+except:  
+    await update.message.reply_text("Format salah.\nContoh: /addsaldo 123456789 50000")
+
+================= RUN BOT =================
+
 app = ApplicationBuilder().token(TOKEN).build()
+
 app.add_handler(CommandHandler("start", start))
 app.add_handler(CommandHandler("addsaldo", addsaldo))
 app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, menu))
+
 app.run_polling()
